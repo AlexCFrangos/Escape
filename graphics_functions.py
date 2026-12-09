@@ -83,11 +83,14 @@ def scale_points(points, scale):
         
     return scaled_points
 
-def clip_points(points, near):
+def clip_points(points, near, far):
     clipped_points = []
     previous = points[-1]
 
     for current in points:
+        if current[2] > far:
+            return None
+        
         current_clipped = current[2] < near
         previous_clipped = previous[2] < near
 
@@ -128,6 +131,7 @@ def project_points(points, focal_length, screen_size):
     
     return flat_points
 
+#i swear i tried using trimesh but it was so slow
 def dist_to_plane(target_point, triangle_points):
     p = target_point
     a, b, c = numpy.array(triangle_points)

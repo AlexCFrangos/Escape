@@ -1,4 +1,5 @@
 import math
+import random
 
 import numpy
 import pygame
@@ -13,6 +14,30 @@ from graphics_functions import (
 )
 
 logo_image = pygame.image.load("logo.png")
+
+triangle_points = [
+    [-50,-50,0],
+    [-50,50,0],
+    [50,-50,0]
+]
+
+cube_points = [
+    [-50,-50,50],
+    [50,-50,50],
+    [50,50,50],
+    [-50,50,50],
+    [-50,-50,150],
+    [50,-50,150],
+    [50,50,150],
+    [-50,50,150]
+    ]
+    
+plane_points = [
+    [-50,-50,0],
+    [50,-50,0],
+    [50,50,0],
+    [-50,50,0]
+]
 
 class GameObject:
     #master init from a previous version, unused
@@ -63,14 +88,20 @@ class GameObject:
         self.position, camera.position))
 
         return list(-numpy.array(points))
+    
     def resolve_collision(self, target):
         #set false, will be set true if grounded later
         target.grounded = False
 
+        #simple skip for far objects
+        for obj in self.depth_buffer:
+            if len(obj) == 4 and obj[2] > target.height:
+                continue
+
         #get worldspace collision data
-        for obj in render_objects:
-            if len(obj.world_points) == 3:
-                distance, normal, top_point = dist_to_plane(target.position, obj.world_points)
+            if len(render_objects[obj[0]].world_points) == 3:
+                distance, normal, top_point = dist_to_plane(target.position, render_objects[obj[0]].world_points)
+                
                 if distance < 20:
                     #scale shift from plane with proximity
                     penetration = 20 - distance
@@ -128,42 +159,63 @@ class GameObject:
         target.position[1] = max(target.position[1], 0)
 
 class Plane(GameObject):
-    def __init__(self, position, rotation, scale, color, texture=None):
+    def __init__(self, position, rotation, scale, color, subdivision=1, texture=None, layer=1):
         self.position = position
         self.rotation = rotation
         self.scale = scale
         self.color = color
         self.texture = texture
-        self.points = None
+        self.subdivision = subdivision
+        self.layer = layer
+
         self.world_points = None
 
-        render_objects.append(
-            Triangle(position, rotation, scale, color, render=True)
-        )
-        render_objects.append(    
-            Triangle(position, rotation, -numpy.array(scale), color, render=True)
-        )
+        for x in range(subdivision):
+            for y in range(subdivision):
+
+                new_points1 = [[-50 + 100 * (x / subdivision), -50 + 100 * (y / subdivision), 0],
+                              [-50 + 100 * ((x + 1) / subdivision), -50 + 100 * (y / subdivision), 0],
+                              [-50 + 100 * (x / subdivision), -50 + 100 * ((y + 1) / subdivision), 0]]
+                new_points2 = [[-50 + 100 * ((x + 1) / subdivision), -50 + 100 * (y / subdivision), 0],
+                              [-50 + 100 * ((x + 1) / subdivision), -50 + 100 * ((y + 1) / subdivision), 0],
+                              [-50 + 100 * (x / subdivision), -50 + 100 * ((y + 1) / subdivision), 0]]
+
+
+                render_objects.append(
+                    Triangle(position, rotation, scale,
+                             (150 + 10 * x, 150, 150 + 10 * y),
+                             points=new_points1, render=True, layer=layer) #highly descriptive, i know
+                )
+                render_objects.append(    
+                    Triangle(position, rotation, scale,
+                             (150 + 10 * x, 150, 150 + 10 * y),
+                             points=new_points2, render=True, layer=layer)
+                )
 
 class Triangle(GameObject):
-    def __init__(self, position, rotation, scale, color, texture=None, render=False):
+    def __init__(self, position, rotation, scale, color, texture=None, render=False, points=triangle_points, layer=1):
         self.position = position
         self.rotation = rotation
         self.scale = scale
         self.color = color
         self.texture = texture
-        self.points = triangle_points
+        self.points = points
+        self.layer = layer
+
         self.world_points = None
 
         if not render:
             render_objects.append(self)
 
 class Texture(GameObject):
-    def __init__(self, position, rotation, scale, color, texture=None, render=False):
+    def __init__(self, position, rotation, scale, color, texture=None, render=False, layer=1):
         self.position = position
         self.rotation = rotation
         self.scale = scale
         self.color = color
         self.texture = texture
+        self.layer = layer
+
         self.world_points = None
 
         width, height = self.texture.get_size()
@@ -178,33 +230,35 @@ class Texture(GameObject):
             )
 
 class Camera(GameObject):
-    def __init__(self, position, rotation, clipping_distance, focal_length):
+    def __init__(self, position, rotation, near, far, focal_length):
         self.position = position
         self.rotation = rotation
-        self.clipping_distance = clipping_distance
+        self.near = near
+        self.far = far
         self.focal_length = focal_length
+
         self.grounded = False
         self.jumping = False
-        self.jump_power = 5
+        self.jump_power = 10
         self.width = 20
         self.height = 100
         self.x_input = 0
         self.z_input = 0
-        self.move_speed = 0.25
+        self.move_speed = 1
         self.sensitivity = 0.1
         self.move_direction = [0, 0, 0]
         self.orientation_forward = [0, 0, 0]
         self.orientation_right = [0, 0, 0]
         self.velocity = [0, 0, 0]
         self.linear_damping = 0.1
-        self.gravity = -0.1
+        self.gravity = -0.5
 
         self.depth_buffer = [] 
         self.draw_order = []
 
     def get_camera_points(self, points):
         points = rotate_camera(points, self.rotation)
-        points = clip_points(points, self.clipping_distance)
+        points = clip_points(points, self.near, self.far)
 
         return points
 
@@ -253,50 +307,32 @@ class Camera(GameObject):
 class Interface:
     pass
 
-triangle_points = [
-    [-50,-50,0],
-    [-50,50,0],
-    [50,-50,0]
-]
-
-cube_points = [
-    [-50,-50,50],
-    [50,-50,50],
-    [50,50,50],
-    [-50,50,50],
-    [-50,-50,150],
-    [50,-50,150],
-    [50,50,150],
-    [-50,50,150]
-    ]
-    
-plane_points = [
-    [-50,-50,0],
-    [50,-50,0],
-    [50,50,0],
-    [-50,50,0]
-]
-
 render_objects = []
 
 setup_objects = [
-    Plane((0,0,0), (90,0,0), (20,20,1), (155,155,155)),
+    Plane((0,0,0), (90,0,0), (20,20,1), (155,155,155), subdivision=4, layer=0),
 
-    Triangle((0,100,1000), (45,0,0), (1,1,1), (155,155,155)),
-    Triangle((100,100,1000), (0,45,0), (1,1,1), (155,155,155)),
-    Triangle((200,100,1000), (0,0,45), (1,1,1), (155,155,155)),
-
-    Plane((0,50,250), (0,0,0), (1,1,1), (155,0,0)),
-    Plane((100,50,250), (0,0,0), (1,1,1), (0,155,0)),
-    Plane((200,50,250), (0,0,0), (1,1,1), (0,0,155)),
-    Plane((0,50,500), (0,0,0), (1,1,1), (65,50,0)),
-    Plane((100,50,500), (0,0,0), (1,1,1), (50,175,80)),
-    Plane((200,50,500), (0,0,0), (1,1,1), (0,100,200)),
-    Plane((0,50,750), (0,0,0), (1,1,1), (155,155,155)),
-    Plane((100,50,750), (0,0,0), (1,1,1), (155,155,155)),
-    Plane((200,50,750), (0,0,0), (1,1,1), (155,155,155)),
-
-    Plane((0,350,-1000), (-45,0,0), (10,10,1), (100,155,155)),
+    
+    Plane((0,100,-100), (0,0,0), (2,2,1), (0,0,155)),
+    Plane((0,100,100), (0,0,0), (2,2,1), (0,0,155)),
 
     Texture((0,0,1500), (0,0,0), (1,1,1), (155,155,155), logo_image),
 ]
+
+for i in range(100):
+    random_x = round(random.randint(-10, 10) * 100, -2)
+    random_z = round(random.randint(-10, 10) * 100, -2)
+    
+    if random_x == 0:
+        random_x = 100
+    if random_z == 0:
+        random_z = 100
+
+    r_color = int(random.random() * 125) + 125
+    g_color = int(random.random() * 125) + 125
+    b_color = int(random.random() * 125) + 125
+
+    setup_objects.append(Plane((random_x,100,random_z),
+                               (0,0,0), (2,2,1),
+                               (r_color,g_color,b_color))
+                            )

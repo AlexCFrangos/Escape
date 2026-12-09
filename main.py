@@ -20,7 +20,7 @@ pygame.init()
 
 #system setup
 screen_size = (750, 500)
-target_fps = 180
+target_fps = 60
 
 print(pygame.display.get_desktop_sizes())
 
@@ -41,13 +41,13 @@ logging.basicConfig(
 )
 
 #rendering variables
-gravity = -0.1
+gravity = -0.5
 frame = 0
 start_time = time.time()
 
 mouse_locked = False
 
-player_camera = Camera([0,500,-200], [0,180,0], 10, 300)
+player_camera = Camera([0,500,0], [0,180,0], 10, 2500, 300)
 
 def get_FPS():
     fps = int(frame / (time.time() - start_time))
@@ -58,18 +58,17 @@ def render_object(objectID):
     color = obj.color
     transformed_points = obj.get_transformed_points(player_camera)
     obj.world_points = numpy.subtract(player_camera.position, transformed_points)
-
     camera_points = player_camera.get_camera_points(transformed_points)
 
     if not camera_points:
         return
-
+    
     #project onto 2D screen
     flat_points = project_points(camera_points, player_camera.focal_length, screen_size)
 
     if not flat_points:
         return
-        
+    
     x_values = []
     y_values = []
     for point in flat_points:
@@ -84,8 +83,8 @@ def render_object(objectID):
     for point in camera_points:
         z_values.append(point[2])
     
-    #populate debth buffer with current object's id and max z value
-    player_camera.depth_buffer[objectID] = ([objectID, max(z_values)])
+    #populate debth buffer with current object's id and min, max, and average z values
+    player_camera.depth_buffer[objectID] = [objectID, sum(z_values)/len(z_values), min(z_values), max(z_values)]
 
     if obj.__class__.__name__ == 'Texture':
         scale_factor = player_camera.focal_length / player_camera.depth_buffer[objectID][1]
@@ -106,12 +105,29 @@ def render_object(objectID):
         )
 
 def render_loop():
-    #clear screen
-    screen.fill((30, 30, 30)) 
+    #clear screen 
+    screen.fill((30, 30, 30))
+
+
+    visible_objects = []
+
+    for i, obj in enumerate(render_objects):
+        render_object(i)
+
+        depth = player_camera.depth_buffer[i]
+
+        if depth[1] is not None:
+            visible_objects.append((
+                obj.layer,
+                -depth[1],
+                i
+            ))
+
+    visible_objects.sort()
     
     player_camera.draw_order = list(player_camera.depth_buffer)
-    
-    player_camera.draw_order.sort(key = lambda obj: obj[1], reverse=True)
+
+    player_camera.draw_order.sort(key = lambda obj: (render_objects[obj[0]].layer, -obj[1]))
 
     for obj in player_camera.draw_order:
         render_object(obj[0])
@@ -129,7 +145,7 @@ def render_loop():
 
 def initialize():
     for i in range(len(render_objects)):
-        player_camera.depth_buffer.append([i, 100])
+        player_camera.depth_buffer.append([i, 100, 100, 100])
         render_object(i)
 
 while running:
@@ -162,8 +178,8 @@ while running:
         pygame.mouse.set_visible(True)
         pygame.mouse.set_relative_mode(False)
 
-    if frame % 3 == 0:
-        pygame.display.flip()
+    pygame.display.flip()
+
     frame += 1
 
     clock.tick(target_fps)
