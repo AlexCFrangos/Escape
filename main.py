@@ -5,7 +5,6 @@ A game about escaping...
 import logging
 import time
 
-import numpy
 import pygame
 
 from graphics_functions import (
@@ -56,11 +55,9 @@ def get_FPS():
 def render_object(objectID):
     obj = render_objects[objectID]
     color = obj.color
-    transformed_points = obj.get_transformed_points(player_camera)
-    obj.world_points = numpy.subtract(player_camera.position, transformed_points)
-    camera_points = player_camera.get_camera_points(transformed_points)
+    camera_points = obj.get_camera_points(player_camera)
 
-    if not camera_points:
+    if camera_points is None:
         return
     
     #project onto 2D screen
@@ -107,23 +104,6 @@ def render_object(objectID):
 def render_loop():
     #clear screen 
     screen.fill((30, 30, 30))
-
-
-    visible_objects = []
-
-    for i, obj in enumerate(render_objects):
-        render_object(i)
-
-        depth = player_camera.depth_buffer[i]
-
-        if depth[1] is not None:
-            visible_objects.append((
-                obj.layer,
-                -depth[1],
-                i
-            ))
-
-    visible_objects.sort()
     
     player_camera.draw_order = list(player_camera.depth_buffer)
 
@@ -144,8 +124,10 @@ def render_loop():
         True, (255, 255, 255)), (20, 80))
 
 def initialize():
-    for i in range(len(render_objects)):
+    for obj in render_objects:
+        i = render_objects.index(obj)
         player_camera.depth_buffer.append([i, 100, 100, 100])
+        obj.update_world_points()
         render_object(i)
 
 while running:

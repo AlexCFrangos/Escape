@@ -11,6 +11,11 @@ def clamp(value, min, max):
     else:
         return value
 
+def cross_vector(a, b):
+    return numpy.array([a[1] * b[2] - a[2] * b[1],
+                        a[2] * b[0] - a[0] * b[2],
+                        a[0] * b[1] - a[1] * b[0]])
+
 def rotate_points(points, rotation):
     
     rotated_points = []
@@ -137,7 +142,7 @@ def dist_to_plane(target_point, triangle_points):
     a, b, c = numpy.array(triangle_points)
 
     #basic direction and distnaces relative to triangle
-    cross = numpy.cross(b - a, c - a)
+    cross = cross_vector(b - a, c - a)
     cross_magnitude = numpy.linalg.norm(cross)
     cross_norm = cross / cross_magnitude #normalized perpendicular vector    
 
@@ -146,8 +151,8 @@ def dist_to_plane(target_point, triangle_points):
         cross_dist = numpy.dot(point - a, cross_norm) #perpendicular distance to the triangle
         projected_p = p - cross_dist * cross_norm
 
-        u = numpy.dot(numpy.cross(c - b, projected_p - b), cross_norm) / cross_magnitude
-        v = numpy.dot(numpy.cross(a - c, projected_p - c), cross_norm) / cross_magnitude
+        u = numpy.dot(cross_vector(c - b, projected_p - b), cross_norm) / cross_magnitude
+        v = numpy.dot(cross_vector(a - c, projected_p - c), cross_norm) / cross_magnitude
         w = 1 - u - v
 
         if u >= 0 and v >= 0 and w >= 0:

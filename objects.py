@@ -78,16 +78,30 @@ class GameObject:
                            [-width/2, -height/2, 0]
                         ]
 
-    def get_transformed_points(self, camera):
+    def update_world_points(self):
         points = scale_points(self.points, self.scale)
-        if self.__class__.__name__ == 'Texture':
-            points = rotate_points(points, -numpy.array(camera.rotation))
-        else:
-            points = rotate_points(points, self.rotation)
-        points = numpy.add(points, numpy.subtract(
-        self.position, camera.position))
+        points = rotate_points(points, self.rotation)
 
-        return list(-numpy.array(points))
+        self.world_points = numpy.ascontiguousarray(
+            numpy.asarray(points) +
+            numpy.asarray(self.position))
+
+        return self.world_points
+
+    def get_camera_points(self, camera):
+        points = self.world_points - numpy.asarray(
+            camera.position)
+
+        points = -points
+
+        points = rotate_camera(points, camera.rotation)
+        points = clip_points(points, camera.near, camera.far)
+
+        if points is None:
+            return None
+
+        return numpy.asarray(points)
+
     
     def resolve_collision(self, target):
         #set false, will be set true if grounded later
@@ -256,12 +270,6 @@ class Camera(GameObject):
         self.depth_buffer = [] 
         self.draw_order = []
 
-    def get_camera_points(self, points):
-        points = rotate_camera(points, self.rotation)
-        points = clip_points(points, self.near, self.far)
-
-        return points
-
     def handle_input(self, keys, mouse_pos, mouse_locked):
         ry = self.rotation[1] * (math.pi / 180)
 
@@ -319,7 +327,7 @@ setup_objects = [
     Texture((0,0,1500), (0,0,0), (1,1,1), (155,155,155), logo_image),
 ]
 
-for i in range(100):
+for i in range(200):
     random_x = round(random.randint(-10, 10) * 100, -2)
     random_z = round(random.randint(-10, 10) * 100, -2)
     
