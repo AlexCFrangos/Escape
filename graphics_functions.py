@@ -11,6 +11,7 @@ def clamp(value, min, max):
     else:
         return value
 
+#linear algebra cross function, much faster than numpy's
 def cross_vector(a, b):
     return numpy.array([a[1] * b[2] - a[2] * b[1],
                         a[2] * b[0] - a[0] * b[2],
@@ -43,6 +44,7 @@ def rotate_points(points, rotation):
         
     return rotated_points
 
+#specifically for rotating camera (different rotation order)
 def rotate_camera(points, rotation):
     
     rotated_points = []
@@ -88,6 +90,7 @@ def scale_points(points, scale):
         
     return scaled_points
 
+#completely remove triangle, or add point to clip against near plane
 def clip_points(points, near, far):
     clipped_points = []
     previous = points[-1]
@@ -119,6 +122,7 @@ def clip_points(points, near, far):
 
     return clipped_points
 
+#convert 3d to 2d points
 def project_points(points, focal_length, screen_size):
     
     flat_points = []

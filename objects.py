@@ -13,6 +13,7 @@ from graphics_functions import (
     scale_points,
 )
 
+#most low level points for representing a triangle
 triangle_points = [
     [-50,-50,0],
     [-50,50,0],
@@ -24,6 +25,7 @@ class GameObject:
     def __init__(self):
         pass
 
+    #one time point update, without any camera-centric transformations
     def update_world_points(self):
         points = scale_points(self.points, self.scale)
         points = rotate_points(points, self.rotation)
@@ -34,6 +36,7 @@ class GameObject:
 
         return self.world_points
 
+    #run constantly to update position and rotation relative to camera
     def get_camera_points(self, camera):
         points = self.world_points - numpy.asarray(
             camera.position)
@@ -47,7 +50,8 @@ class GameObject:
             return None
 
         return numpy.asarray(points)
-  
+
+    #collisions, slope handling
     def resolve_collision(self, target):
         #set false, will be set true if grounded later
         target.grounded = False
@@ -96,6 +100,7 @@ class GameObject:
                         target.grounded = True
                         target.jumping = False
 
+    #applys movement, friction, velocities, etc. (for camera)
     def apply_physics(self, target):
         #desired friction
         if target.grounded:
@@ -125,6 +130,7 @@ class GameObject:
 
         return None
 
+#sets up triangles
 class Plane(GameObject):
     def __init__(self, position, rotation, scale, color, subdivision=1, texture=None, layer=1, activator=False):
         self.position = position
@@ -138,6 +144,8 @@ class Plane(GameObject):
 
         self.world_points = None
 
+        #forgot why i did this
+        #just got carried away
         for x in range(subdivision):
             for y in range(subdivision):
 
@@ -176,6 +184,8 @@ class Triangle(GameObject):
         if not render:
             render_objects.append(self)
 
+#there was a texture at some point, but i scaled by the scope of the project
+#oh well
 class Texture(GameObject):
     def __init__(self, position, rotation, scale, color, texture=None, render=False, layer=1):
         self.position = position
@@ -273,8 +283,10 @@ class Camera(GameObject):
                 self.gravity = 0
             else: self. gravity = -0.5
 
+#stores objects with the data for actually rendering them
 render_objects = []
 
+#for manually editng and inserting objects prior to rendering
 setup_objects = [
     #floor/roof
     Plane((0,0,0), (90,0,0), (20,20,1), (0,125,0), layer=0),
@@ -287,8 +299,12 @@ setup_objects = [
     Plane((-1000,500,0), (0,90,0), (20,10,1), (0,200,225), layer=0),
 ]
 
+#positions of the randomly generated planes (below)
 plane_positions = [[0, 0]] #preload 0,0 to skip
 
+#really crude random plane generation
+#randomizes position, rotation, and rotation
+#has an equally crude "cube" implementation for the target
 for i in range(150):
     goal = False
 

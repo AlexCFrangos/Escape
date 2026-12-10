@@ -27,9 +27,6 @@ screen = pygame.display.set_mode(screen_size)
 pygame.display.set_caption("Escape")
 clock = pygame.time.Clock()
 
-running = True
-state = "None"
-
 system_font = pygame.font.SysFont("Times New Roman", 12)
 large_font = pygame.font.SysFont("Times New Roman", 36)
 
@@ -41,7 +38,9 @@ logging.basicConfig(
     filemode="w"
 )
 
-gravity = -0.5
+running = True
+state = "None"
+
 frame = 0
 start_time = time.time()
 
@@ -53,6 +52,7 @@ def get_FPS():
     fps = int(frame / (time.time() - start_time))
     return fps
 
+#handle transformations, draw polygon to screen
 def render_object(objectID):
     obj = render_objects[objectID]
     color = obj.color
@@ -102,6 +102,7 @@ def render_object(objectID):
             width=0
         )
 
+#handles sorting, drawing, etc
 def render_loop():
     #clear screen 
     screen.fill((30, 30, 30))
@@ -124,13 +125,7 @@ def render_loop():
         }", True, (255, 255, 255)), (20, 80))
     screen.blit(large_font.render("find the white cube", True, (255, 255, 255)), (screen_size[0] - 300, 10))
 
-def initialize():
-    for obj in render_objects:
-        i = render_objects.index(obj)
-        player_camera.depth_buffer.append([i, 100, 100, 100])
-        obj.update_world_points()
-        render_object(i)
-
+#mouse and camera calls
 def handle_input():
     global mouse_locked
 
@@ -151,6 +146,15 @@ def handle_input():
         pygame.mouse.set_visible(True)
         pygame.mouse.set_relative_mode(False)
 
+#populate buffers and points
+def initialize():
+    for obj in render_objects:
+        i = render_objects.index(obj)
+        player_camera.depth_buffer.append([i, 100, 100, 100])
+        obj.update_world_points()
+        render_object(i)
+
+#clock
 while running:
     if frame == 0:
         initialize()
