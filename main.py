@@ -28,8 +28,10 @@ pygame.display.set_caption("Escape")
 clock = pygame.time.Clock()
 
 running = True
+state = "None"
 
 system_font = pygame.font.SysFont("Times New Roman", 12)
+large_font = pygame.font.SysFont("Times New Roman", 36)
 
 logger = logging.getLogger(__name__)
 logging.basicConfig(
@@ -120,8 +122,8 @@ def render_loop():
         int(player_camera.position[0]),
         int(player_camera.position[1]),
         int(player_camera.position[2])
-        }",
-        True, (255, 255, 255)), (20, 80))
+        }", True, (255, 255, 255)), (20, 80))
+    screen.blit(large_font.render("find the white cube", True, (255, 255, 255)), (screen_size[0] - 300, 10))
 
 def initialize():
     for obj in render_objects:
@@ -130,22 +132,12 @@ def initialize():
         obj.update_world_points()
         render_object(i)
 
-while running:
-    if frame == 0:
-        initialize()
-
-    for event in pygame.event.get():
-        if event.type == pygame.QUIT:
-            running = False
-
-    player_camera.apply_physics(player_camera)
-
-    render_loop()
+def handle_input():
+    global mouse_locked
 
     player_camera.handle_input(pygame.key.get_pressed(), pygame.mouse.get_rel(), mouse_locked)
 
-
-    if pygame.key.get_pressed()[pygame.key.key_code('escape')] == True:
+    if pygame.key.get_pressed()[pygame.K_ESCAPE] == True:
         mouse_locked = False
     if pygame.mouse.get_pressed(num_buttons=3)[0] == True:
         mouse_locked = True
@@ -159,6 +151,29 @@ while running:
         pygame.event.set_grab(False)
         pygame.mouse.set_visible(True)
         pygame.mouse.set_relative_mode(False)
+
+while running:
+    if frame == 0:
+        initialize()
+
+    for event in pygame.event.get():
+        if event.type == pygame.QUIT:
+            running = False
+
+    handle_input()
+
+    result = player_camera.apply_physics(player_camera)
+    if result == "Win":
+        state = "Win"
+
+
+    if state == "Win":
+        screen.fill((0, 0, 0))
+        screen.blit(system_font.render("Fin.", True, (255, 255, 255)),
+                    (screen_size[0]/2, screen_size[1]/2))
+    else:
+        render_loop()
+
 
     pygame.display.flip()
 

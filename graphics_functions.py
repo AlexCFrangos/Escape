@@ -1,5 +1,6 @@
 import math
 
+import numba
 import numpy
 
 
@@ -136,6 +137,38 @@ def project_points(points, focal_length, screen_size):
     
     return flat_points
 
+#closest point on the triangle respective to a given point
+#long args list, just to avoid re-calculating thing
+#only for dist_to_plane function, not 100% modular
+def closest_point(point, p, a, b, c, cross_norm, cross_magnitude):
+    cross_dist = numpy.dot(point - a, cross_norm) #perpendicular distance to the triangle
+    projected_p = p - cross_dist * cross_norm
+
+    u = numpy.dot(cross_vector(c - b, projected_p - b), cross_norm) / cross_magnitude
+    v = numpy.dot(cross_vector(a - c, projected_p - c), cross_norm) / cross_magnitude
+    w = 1 - u - v
+
+    if u >= 0 and v >= 0 and w >= 0:
+        return projected_p #closest point on the triangle, inside the bounds of the triangle
+    else:
+        #edges
+        e1 = b - a
+        e2 = c - b
+        e3 = a - c
+
+        #interpolants
+        t1 = numpy.dot((p - a), e1) / numpy.dot(e1, e1)
+        t2 = numpy.dot((p - b), e2) / numpy.dot(e2, e2)
+        t3 = numpy.dot((p - c), e3) / numpy.dot(e3, e3)
+
+        t1 = clamp(t1, 0, 1)
+        t2 = clamp(t2, 0, 1)
+        t3 = clamp(t3, 0, 1)
+
+        points_on_edges = [a + t1 * e1, b + t2 * e2, c + t3 * e3]
+        
+        return min(points_on_edges, key=lambda point_on_edge: numpy.linalg.norm(point_on_edge - point))
+
 #i swear i tried using trimesh but it was so slow
 def dist_to_plane(target_point, triangle_points):
     p = target_point
@@ -147,35 +180,9 @@ def dist_to_plane(target_point, triangle_points):
     cross_norm = cross / cross_magnitude #normalized perpendicular vector    
 
     #closest point on the triangle respective to a given point
-    def closest_point(point):
-        cross_dist = numpy.dot(point - a, cross_norm) #perpendicular distance to the triangle
-        projected_p = p - cross_dist * cross_norm
 
-        u = numpy.dot(cross_vector(c - b, projected_p - b), cross_norm) / cross_magnitude
-        v = numpy.dot(cross_vector(a - c, projected_p - c), cross_norm) / cross_magnitude
-        w = 1 - u - v
 
-        if u >= 0 and v >= 0 and w >= 0:
-            return projected_p #closest point on the triangle, inside the bounds of the triangle
-        else:
-            #edges
-            e1 = b - a
-            e2 = c - b
-            e3 = a - c
-
-            #interpolants
-            t1 = numpy.dot((p - a), e1) / numpy.dot(e1, e1)
-            t2 = numpy.dot((p - b), e2) / numpy.dot(e2, e2)
-            t3 = numpy.dot((p - c), e3) / numpy.dot(e3, e3)
-
-            t1 = clamp(t1, 0, 1)
-            t2 = clamp(t2, 0, 1)
-            t3 = clamp(t3, 0, 1)
-
-            points_on_edges = [a + t1 * e1, b + t2 * e2, c + t3 * e3]
-            return min(points_on_edges, key=lambda point_on_edge: numpy.linalg.norm(point_on_edge - point))
-
-    q = closest_point(p)
+    q = closest_point(p, p, a, b, c, cross_norm, cross_magnitude)
     distance = numpy.linalg.norm(q - p)
 
     if distance > 0:
@@ -189,7 +196,7 @@ def dist_to_plane(target_point, triangle_points):
 
         #get closest point at 
         p_top = [p[0], triangle_height, p[2]]
-        q_top = closest_point(p_top)
+        q_top = closest_point(p_top, p, a, b, c, cross_norm, cross_magnitude)
         top = [q_top[0], triangle_height, q_top[2]]
     else:
         top = [q[0], None, q[2]]

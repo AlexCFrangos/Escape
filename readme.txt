@@ -1,5 +1,11 @@
 This repository was made for the JHU APL Python 2 Stem Academy Course in the Fall 2026 semester.
 
+
+Note:
+- This project isn't really that "good" (don't play this if you expect it to be a fun game)
+- All you do is look for a white cube in a randomly generated field of planes
+
+
 Setup Instructions:
 - run <pip install -r requirements.txt>
     - alternatively, install dependencies separately

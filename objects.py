@@ -13,70 +13,16 @@ from graphics_functions import (
     scale_points,
 )
 
-logo_image = pygame.image.load("logo.png")
-
 triangle_points = [
     [-50,-50,0],
     [-50,50,0],
     [50,-50,0]
 ]
 
-cube_points = [
-    [-50,-50,50],
-    [50,-50,50],
-    [50,50,50],
-    [-50,50,50],
-    [-50,-50,150],
-    [50,-50,150],
-    [50,50,150],
-    [-50,50,150]
-    ]
-    
-plane_points = [
-    [-50,-50,0],
-    [50,-50,0],
-    [50,50,0],
-    [-50,50,0]
-]
-
 class GameObject:
-    #master init from a previous version, unused
-    def __init__(self, type, position, rotation, scale, color, texture=None):
-        self.type = type
-        self.position = position
-        self.rotation = rotation
-        self.scale = scale
-        self.color = color
-        self.texture = texture
-        self.points = None
-        self.world_points = None
-
-        if self.type == 'texture':
-            render_objects.append(
-                GameObject('render_texture', position, rotation, scale, color, texture)
-            )
-        if self.type == 'triangle':
-            self.points = triangle_points
-            self.type = 'render_triangle'
-            render_objects.append(self)
-        if self.type == 'plane':
-            render_objects.append(
-                GameObject('render_triangle', position, rotation, scale, color)
-            )
-            render_objects.append(    
-            GameObject('render_triangle', position, rotation, -numpy.array(scale), color)
-            )
-
-        if self.type == 'render_triangle':
-            self.points = triangle_points
-
-        if self.type == 'render_texture':
-            width, height = self.texture.get_size()
-            self.points = [[width/2, height/2, 0],
-                           [-width/2, height/2, 0],
-                           [width/2, -height/2, 0],
-                           [-width/2, -height/2, 0]
-                        ]
+    #unused
+    def __init__(self):
+        pass
 
     def update_world_points(self):
         points = scale_points(self.points, self.scale)
@@ -101,8 +47,7 @@ class GameObject:
             return None
 
         return numpy.asarray(points)
-
-    
+  
     def resolve_collision(self, target):
         #set false, will be set true if grounded later
         target.grounded = False
@@ -114,9 +59,12 @@ class GameObject:
 
         #get worldspace collision data
             if len(render_objects[obj[0]].world_points) == 3:
-                distance, normal, top_point = dist_to_plane(target.position, render_objects[obj[0]].world_points)
+                distance, normal, top_point = dist_to_plane(
+                    numpy.asarray(target.position, dtype=numpy.float64), numpy.asarray(render_objects[obj[0]].world_points, dtype=numpy.float64))
                 
                 if distance < 20:
+                    if render_objects[obj[0]].activator == True:
+                        return "Win"
                     #scale shift from plane with proximity
                     penetration = 20 - distance
                     target.position = numpy.add(target.position, numpy.multiply(normal, penetration * 0.8))
@@ -156,7 +104,10 @@ class GameObject:
             target.linear_damping = 0
 
         #adjust velocities and input prior to application
-        self.resolve_collision(target)
+        result = self.resolve_collision(target)
+
+        if result == "Win":
+            return "Win"
 
         #add input to velcity, cap with increasing velocity
         target.velocity = numpy.add(target.velocity,
@@ -172,8 +123,10 @@ class GameObject:
 
         target.position[1] = max(target.position[1], 0)
 
+        return None
+
 class Plane(GameObject):
-    def __init__(self, position, rotation, scale, color, subdivision=1, texture=None, layer=1):
+    def __init__(self, position, rotation, scale, color, subdivision=1, texture=None, layer=1, activator=False):
         self.position = position
         self.rotation = rotation
         self.scale = scale
@@ -181,6 +134,7 @@ class Plane(GameObject):
         self.texture = texture
         self.subdivision = subdivision
         self.layer = layer
+        self.activator = activator
 
         self.world_points = None
 
@@ -196,18 +150,18 @@ class Plane(GameObject):
 
 
                 render_objects.append(
-                    Triangle(position, rotation, scale,
-                             (150 + 10 * x, 150, 150 + 10 * y),
-                             points=new_points1, render=True, layer=layer) #highly descriptive, i know
+                    Triangle(position, rotation, scale, color,
+                             points=new_points1, render=True, layer=layer, #highly descriptive, i know
+                             activator=activator)
                 )
                 render_objects.append(    
-                    Triangle(position, rotation, scale,
-                             (150 + 10 * x, 150, 150 + 10 * y),
-                             points=new_points2, render=True, layer=layer)
+                    Triangle(position, rotation, scale, color,
+                             points=new_points2, render=True, layer=layer,
+                             activator=activator)
                 )
 
 class Triangle(GameObject):
-    def __init__(self, position, rotation, scale, color, texture=None, render=False, points=triangle_points, layer=1):
+    def __init__(self, position, rotation, scale, color, texture=None, render=False, points=triangle_points, layer=1, activator=False):
         self.position = position
         self.rotation = rotation
         self.scale = scale
@@ -215,6 +169,7 @@ class Triangle(GameObject):
         self.texture = texture
         self.points = points
         self.layer = layer
+        self.activator = activator
 
         self.world_points = None
 
@@ -278,21 +233,21 @@ class Camera(GameObject):
             self.rotation[1] -= mouse_pos[0] * self.sensitivity
         self.rotation[0] = clamp(self.rotation[0], -89, 89)
 
-        if keys[pygame.key.key_code('space')] == True and not self.jumping:
+        if keys[pygame.K_SPACE] == True and not self.jumping:
             self.jumping = True
             self.velocity[1] = self.jump_power
 
         if self.grounded:
-            if keys[pygame.key.key_code('a')] == True:
+            if keys[pygame.K_a] == True:
                 self.x_input = 1
-            elif keys[pygame.key.key_code('d')] == True:
+            elif keys[pygame.K_d] == True:
                 self.x_input = -1
             else:
                 self.x_input = 0
 
-            if keys[pygame.key.key_code('w')] == True: 
+            if keys[pygame.K_w] == True: 
                 self.z_input = 1
-            elif keys[pygame.key.key_code('s')] == True:
+            elif keys[pygame.K_s] == True:
                 self.z_input = -1
             else:
                 self.z_input = 0
@@ -312,35 +267,95 @@ class Camera(GameObject):
         else:
             self.move_direction = raw_direction * self.move_speed
 
-class Interface:
-    pass
+        #NUCLEAR EXCLUSION ZONE:
+        if keys[pygame.K_j]:
+            if self.gravity == -0.5:
+                self.gravity = 0
+            else: self. gravity = -0.5
 
 render_objects = []
 
 setup_objects = [
-    Plane((0,0,0), (90,0,0), (20,20,1), (155,155,155), subdivision=4, layer=0),
+    #floor/roof
+    Plane((0,0,0), (90,0,0), (20,20,1), (0,125,0), layer=0),
+    Plane((0,1000,0), (90,0,0), (20,20,1), (0,200,225), layer=0),
 
-    
-    Plane((0,100,-100), (0,0,0), (2,2,1), (0,0,155)),
-    Plane((0,100,100), (0,0,0), (2,2,1), (0,0,155)),
-
-    Texture((0,0,1500), (0,0,0), (1,1,1), (155,155,155), logo_image),
+    #walls
+    Plane((0,500,1000), (0,0,0), (20,10,1), (0,200,225), layer=0),
+    Plane((1000,500,0), (0,90,0), (20,10,1), (0,200,225), layer=0),
+    Plane((0,500,-1000), (0,0,0), (20,10,1), (0,200,225), layer=0),
+    Plane((-1000,500,0), (0,90,0), (20,10,1), (0,200,225), layer=0),
 ]
 
-for i in range(200):
+plane_positions = [[0, 0]] #preload 0,0 to skip
+
+for i in range(150):
+    goal = False
+
+    if i == 149:
+        goal = True
+
     random_x = round(random.randint(-10, 10) * 100, -2)
     random_z = round(random.randint(-10, 10) * 100, -2)
-    
-    if random_x == 0:
-        random_x = 100
-    if random_z == 0:
-        random_z = 100
 
-    r_color = int(random.random() * 125) + 125
-    g_color = int(random.random() * 125) + 125
-    b_color = int(random.random() * 125) + 125
+    if [random_x, random_z] in plane_positions and not goal:
+        continue
 
-    setup_objects.append(Plane((random_x,100,random_z),
-                               (0,0,0), (2,2,1),
-                               (r_color,g_color,b_color))
-                            )
+    plane_positions.append([random_x, random_z])
+
+    random_rot = random.randint(0, 360)
+
+    r_color = random.randint(150, 200)
+    g_color = random.randint(150, 200)
+    b_color = random.randint(150, 200)
+
+    if not goal:
+        setup_objects.append(
+            Plane(
+                (random_x,100,random_z),
+                (0,random_rot,0),
+                (2,2,1),
+                (r_color,g_color,b_color)))
+    else:
+        setup_objects.append(
+            Plane(
+                (random_x,100,random_z+25),
+                (0,0,0),
+                (0.5,0.5,1),
+                (255,255,255),
+                activator=True))
+        setup_objects.append(
+            Plane(
+                (random_x,100,random_z-25),
+                (0,0,0),
+                (0.5,0.5,1),
+                (255,255,255),
+                activator=True))
+        setup_objects.append(
+            Plane(
+                (random_x+25,100,random_z),
+                (0,90,0),
+                (0.5,0.5,1),
+                (255,255,255),
+                activator=True))
+        setup_objects.append(
+            Plane(
+                (random_x-25,100,random_z),
+                (0,90,0),
+                (0.5,0.5,1),
+                (255,255,255),
+                activator=True))
+        setup_objects.append(
+            Plane(
+                (random_x,125,random_z),
+                (90,0,0),
+                (0.5,0.5,1),
+                (255,255,255),
+                activator=True))
+        setup_objects.append(
+            Plane(
+                (random_x,75,random_z),
+                (90,0,0),
+                (0.5,0.5,1),
+                (255,255,255),
+                activator=True))
