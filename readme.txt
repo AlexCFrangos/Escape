@@ -7,6 +7,7 @@ Note:
 
 
 Setup Instructions:
+- Python >= 3.14.5
 - run <pip install -r requirements.txt>
     - alternatively, install dependencies separately
 - run <python main.py>

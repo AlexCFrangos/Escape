@@ -1,5 +1,5 @@
 """
-A game about escaping...
+Definitley a game of all time...
 """
 
 import logging
@@ -41,7 +41,6 @@ logging.basicConfig(
     filemode="w"
 )
 
-#rendering variables
 gravity = -0.5
 frame = 0
 start_time = time.time()
